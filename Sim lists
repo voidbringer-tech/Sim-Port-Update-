@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIM 90-Day Tracker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 700px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    button { padding: 0.5rem 0.9rem; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; cursor: pointer; font-weight: 500; }
+    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .progress-bg { background: #e5e7eb; height: 10px; border-radius: 5px; overflow: hidden; margin: 0.75rem 0; }
+    .progress-fill { background: #10b981; height: 100%; transition: width 0.3s; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .note { font-size: 0.85rem; color: #6b7280; margin-top: 2rem; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0;">SIM 90-Day Tracker</h1>
+      <p style="margin:0.25rem 0 0; color:#6b7280;">Recharge validity progress dashboard</p>
+    </div>
+    <div class="no-print">
+      <button class="primary" onclick="addSim()">＋ Add SIM</button>
+      <button onclick="window.print()">Print / Save PDF</button>
+    </div>
+  </header>
+
+  <div id="sim-list"></div>
+
+  <p class="note">
+    A SIM can be ported only after its 90-day period is completed. Porting asks for the new telecom operator and resets that SIM to 0/90 from the port date. Changes are saved on this device.
+  </p>
+
+  <script>
+    let sims = JSON.parse(localStorage.getItem('simTrackerData')) || [];
+
+    function saveAndRender() {
+      localStorage.setItem('simTrackerData', JSON.stringify(sims));
+      const list = document.getElementById('sim-list');
+      list.innerHTML = '';
+
+      sims.forEach((sim, index) => {
+        const start = new Date(sim.date);
+        const today = new Date();
+        const diffDays = Math.max(0, Math.floor((today - start) / (1000 * 60 * 60 * 24)));
+        const cappedDays = Math.min(90, diffDays);
+        const percent = (cappedDays / 90) * 100;
+        const canPort = diffDays >= 90;
+
+        list.innerHTML += `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between;">
+              <strong>${sim.name} (${sim.operator})</strong>
+              <span><strong>${cappedDays}/90</strong> days</span>
+            </div>
+            <div class="progress-bg">
+              <div class="progress-fill" style="width:${percent}%"></div>
+            </div>
+            <small>Start Date: ${sim.date} • ${canPort ? '✅ Eligible to Port' : `⏳ ${90 - diffDays} days left to port`}</small>
+            <div class="actions no-print">
+              <button onclick="changeDate(${index})">📅 Change recharge date</button>
+              <button onclick="portSim(${index})" ${canPort ? '' : 'disabled'}>🔄 Port SIM</button>
+              <button onclick="removeSim(${index})">🗑 Remove SIM</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function addSim() {
+      const name = prompt("Enter SIM Label or Number:");
+      if (!name) return;
+      const operator = prompt("Enter Telecom Operator (e.g., Jio, Airtel, Vi, BSNL):") || "Unknown";
+      const date = prompt("Enter Recharge/Start Date (YYYY-MM-DD):", new Date().toISOString().split('T')[0]);
+      if (!date) return;
+      sims.push({ name, operator, date });
+      saveAndRender();
+    }
+
+    function changeDate(index) {
+      const newDate = prompt("Enter new recharge date (YYYY-MM-DD):", sims[index].date);
+      if (newDate) { sims[index].date = newDate; saveAndRender(); }
+    }
+
+    function portSim(index) {
+      const newOp = prompt("Enter new telecom operator:");
+      if (!newOp) return;
+      const portDate = prompt("Enter port date (YYYY-MM-DD):", new Date().toISOString().split('T')[0]);
+      if (portDate) {
+        sims[index].operator = newOp;
+        sims[index].date = portDate;
+        saveAndRender();
+      }
+    }
+
+    function removeSim(index) {
+      if (confirm("Remove this SIM?")) { sims.splice(index, 1); saveAndRender(); }
+    }
+
+    saveAndRender();
+  </script>
+</body>
+</html>
